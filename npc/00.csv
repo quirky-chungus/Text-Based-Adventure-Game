@@ -1,0 +1,7 @@
+ID;Introductory Text;Option,jump_ID;
+Hello! My name /sp=400/ is Tim /sp/;Hi Dan! How are you?,10;Fuck you, Tim,20;
+10;I'm doing well thank you! How are you?;I'm fine thank you,11;I could be better,12;
+11;Allow me to change that! Goodbye!;end;
+12;Okay! Don't care!;end;
+20;Blocked;end;
+end; Well, see you later!;
