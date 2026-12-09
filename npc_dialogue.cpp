@@ -12,42 +12,49 @@ using namespace std;
 
 void npc_parseText(string npc_text);
 void textSyntaxCheck(string str_check);
+int stringIntCheck(string stream_value);
 
 class Dialogue{
 
     private:
 
+    map<int, string> dialogue_options; // {player option (1-n): dialogue option}
+    map<int, int> jump_table; // {player option (1-n): object id to jump to}
+
+    public: 
+
     string textToPrint;
-    map<int, string> dialogue_options; // Key: the option the player must select (1 to n), value: dialogue option to print
-    map<int, int> jump_table; // Key: the option the player must select, value: object id to jump to upon choosing
 
-    public:
-
-    Dialogue(string ttp, map<int, string> dialogue, map<int, int> jump) : textToPrint(ttp), dialogue_options(dialogue), jump_table(jump){} // Constructor to instantiate
+    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump){} // Constructor to instantiate
 
     void printOptions(){
+        //cout << "Choices at: " << endl;
         for (const auto& pair : dialogue_options){
             cout << pair.first << ". ";
             cout << pair.second << "\n";
         }
     }
+
+    void npc_parseText(string textToPrint);
+
+    ~Dialogue() {}
 };
 
 int main(){
     string npc_id = "00";
     string filepath = "npc/" + npc_id + ".csv";
     ifstream inputFile(filepath);
+    map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse from the file
     if(inputFile.is_open()){
         cout << "We opened!" << endl;
-        // Come back to this vector<Dialogue> dialogue_options;
-        map<int, Dialogue> dialogue_options; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse from the file
         string line; // store current read line here
-        string text_to_speak, text_id_str, choice_str, jump_str;
-        map<int, string> options_table;
-        map<int, int> jump_table;
-        // map example for my bullshit dialogue_options.emplace(1, Dialogue("Hello", {"1", "Bye"}));
-        getline(inputFile, line);
+        string text_to_speak, text_id_str;
+        // map example for my bullshit dialogue_objects.emplace(1, Dialogue("Hello", {"1", "Bye"}));
+        getline(inputFile, line); // Discard header row
         while(getline(inputFile, line)){ // Read the entire line
+            map<int, string> dialogue_options; // create options table 
+            map<int, int> jump_table;
+            string choice_str, jump_str;
             istringstream currentLine(line);
             getline(currentLine, text_id_str, ';');
             getline(currentLine, text_to_speak, ';');
@@ -55,35 +62,49 @@ int main(){
             cout << "tts:" << text_to_speak << "\n";
             int choice = 1;
             string choiceLine;
-            while(getline(currentLine, choiceLine, '|' )){ // Read the dialogue options as its own seperate stream
+            while(getline(currentLine, choiceLine, '|')){ // Read the dialogue options as its own seperate stream
                 istringstream choiceStream(choiceLine); // Create a stream for the dialogue options to parse
+                //if(choiceLine.empty()){
+                    //cout << "choiceLine is empty!" << endl;
+                    //break;
+                //}
                 getline(choiceStream, choice_str, ';');
                 getline(choiceStream, jump_str, '|');
-                cout << choice_str << "\n";
-                cout << jump_str << "\n";
-                options_table[choice] = choice_str;
+                cout << "choice_str: " << choice_str << "\n";
+                cout << "jump_str: " << jump_str << "\n";
+                if(choice_str.empty() || jump_str.empty()){
+                    cout << "string is empty!" << endl;
+                    break;
+                }
+                dialogue_options[choice] = choice_str;
                 jump_table[choice] = stoi(jump_str);
                 choice++;
-                break;
             }
-            dialogue_options.emplace();
+            dialogue_objects.emplace(stoi(text_id_str), Dialogue (text_to_speak, dialogue_options, jump_table));
         }
-
-        //getline(inputFile, text_to_speak, ';');
-        //npc_parseText(text_to_speak);
-
     } else{
         cout << "Error loading file." << endl;
     }
 
+    int current_object_id = 00; 
+
     inputFile.close();
+    npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
+    dialogue_objects.at(current_object_id).printOptions();
     return 0;
 
 
 }
 
-void createDialogueObjects(){
-
+int stringIntCheck(string stream_value, int default_value){
+    int return_value;
+    try{
+        return_value = stoi(stream_value);
+        return return_value;
+    } catch (const exception& e){
+        return_value = default_value;
+        return return_value;
+    }
 }
 
 void npc_parseText(string npc_text){
@@ -119,6 +140,7 @@ void npc_parseText(string npc_text){
         }
 
     }
+    cout << endl;
     return;
 }
 
