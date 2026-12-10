@@ -8,11 +8,15 @@
 #include <thread>
 #include <vector>
 #include <map>
+#include <limits>
 using namespace std;
 
 void npc_parseText(string npc_text);
 void textSyntaxCheck(string str_check);
 int stringIntCheck(string stream_value);
+int choiceCheck();
+void printJumpTable(map<int, int> table);
+
 
 class Dialogue{
 
@@ -28,12 +32,17 @@ class Dialogue{
     Dialogue(string tts, map<int, string> dialogue, map<int, int> jump) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump){} // Constructor to instantiate
 
     void printOptions(){
-        //cout << "Choices at: " << endl;
         for (const auto& pair : dialogue_options){
             cout << pair.first << ". ";
             cout << pair.second << "\n";
         }
     }
+
+    int returnJumpId(int id){
+        return jump_table[id];
+    }
+
+
 
     void npc_parseText(string textToPrint);
 
@@ -46,10 +55,8 @@ int main(){
     ifstream inputFile(filepath);
     map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse from the file
     if(inputFile.is_open()){
-        cout << "We opened!" << endl;
         string line; // store current read line here
-        string text_to_speak, text_id_str;
-        // map example for my bullshit dialogue_objects.emplace(1, Dialogue("Hello", {"1", "Bye"}));
+        string text_to_speak, text_id_str; // 
         getline(inputFile, line); // Discard header row
         while(getline(inputFile, line)){ // Read the entire line
             map<int, string> dialogue_options; // create options table 
@@ -60,25 +67,19 @@ int main(){
             getline(currentLine, text_to_speak, ';');
             cout << "text_id_str:" << text_id_str << "\n";
             cout << "tts:" << text_to_speak << "\n";
-            int choice = 1;
+            int iterator = 1;
             string choiceLine;
             while(getline(currentLine, choiceLine, '|')){ // Read the dialogue options as its own seperate stream
                 istringstream choiceStream(choiceLine); // Create a stream for the dialogue options to parse
-                //if(choiceLine.empty()){
-                    //cout << "choiceLine is empty!" << endl;
-                    //break;
-                //}
-                getline(choiceStream, choice_str, ';');
-                getline(choiceStream, jump_str, '|');
-                cout << "choice_str: " << choice_str << "\n";
-                cout << "jump_str: " << jump_str << "\n";
-                if(choice_str.empty() || jump_str.empty()){
-                    cout << "string is empty!" << endl;
-                    break;
+                if(!choiceLine.empty()){
+                    getline(choiceStream, choice_str, ';');
+                    getline(choiceStream, jump_str, '|');
+                    cout << "choice_str: " << choice_str << "\n";
+                    cout << "jump_str: " << jump_str << "\n";
+                    dialogue_options[iterator] = choice_str;
+                    jump_table[iterator] = stoi(jump_str);
                 }
-                dialogue_options[choice] = choice_str;
-                jump_table[choice] = stoi(jump_str);
-                choice++;
+                iterator++;
             }
             dialogue_objects.emplace(stoi(text_id_str), Dialogue (text_to_speak, dialogue_options, jump_table));
         }
@@ -86,15 +87,34 @@ int main(){
         cout << "Error loading file." << endl;
     }
 
-    int current_object_id = 00; 
-
     inputFile.close();
-    npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
-    dialogue_objects.at(current_object_id).printOptions();
+    int current_object_id = 00;
+
+    while(true){
+        npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
+        dialogue_objects.at(current_object_id).printOptions();
+        cout << "Select option: ";
+        int choice = choiceCheck();
+        current_object_id = dialogue_objects.at(current_object_id).returnJumpId(choice);
+        cout << "object id" << current_object_id << endl;
+    }
+
     return 0;
 
 
 }
+
+int choiceCheck(){
+    int c;
+    cin >> c;
+    if (c >= 1 && c <=4 ){
+        return c;
+    }
+    cout << "I don't know what " << c << " is" << endl;
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
+
 
 int stringIntCheck(string stream_value, int default_value){
     int return_value;
@@ -142,6 +162,14 @@ void npc_parseText(string npc_text){
     }
     cout << endl;
     return;
+}
+
+void printJumpTable(map<int, int> table){
+    for (const auto& pair : table){
+        cout << pair.first << ". ";
+        cout << pair.second << "\n";
+    }
+
 }
 
 void textSyntaxCheck(string str_check, int context_parameter_1, int context_parameter_2 = 0){
