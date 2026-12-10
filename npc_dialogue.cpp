@@ -14,7 +14,7 @@ using namespace std;
 void npc_parseText(string npc_text);
 void textSyntaxCheck(string str_check);
 int stringIntCheck(string stream_value);
-int choiceCheck();
+int validate_choice(int cmax);
 void printJumpTable(map<int, int> table);
 
 
@@ -24,12 +24,13 @@ class Dialogue{
 
     map<int, string> dialogue_options; // {player option (1-n): dialogue option}
     map<int, int> jump_table; // {player option (1-n): object id to jump to}
+    int choice_max;
 
     public: 
 
     string textToPrint;
 
-    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump){} // Constructor to instantiate
+    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_max(cmax){} // Constructor to instantiate
 
     void printOptions(){
         for (const auto& pair : dialogue_options){
@@ -38,11 +39,13 @@ class Dialogue{
         }
     }
 
-    int returnJumpId(int id){
+    int getJumpId(int id){
         return jump_table[id];
     }
 
-
+    int getMaxChoices(){
+        return choice_max;
+    }
 
     void npc_parseText(string textToPrint);
 
@@ -65,8 +68,8 @@ int main(){
             istringstream currentLine(line);
             getline(currentLine, text_id_str, ';');
             getline(currentLine, text_to_speak, ';');
-            cout << "text_id_str:" << text_id_str << "\n";
-            cout << "tts:" << text_to_speak << "\n";
+            //cout << "text_id_str:" << text_id_str << "\n";
+            //cout << "tts:" << text_to_speak << "\n";
             int iterator = 1;
             string choiceLine;
             while(getline(currentLine, choiceLine, '|')){ // Read the dialogue options as its own seperate stream
@@ -74,28 +77,36 @@ int main(){
                 if(!choiceLine.empty()){
                     getline(choiceStream, choice_str, ';');
                     getline(choiceStream, jump_str, '|');
-                    cout << "choice_str: " << choice_str << "\n";
-                    cout << "jump_str: " << jump_str << "\n";
+                    //cout << "choice_str: " << choice_str << "\n";
+                    //cout << "jump_str: " << jump_str << "\n";
                     dialogue_options[iterator] = choice_str;
                     jump_table[iterator] = stoi(jump_str);
                 }
                 iterator++;
             }
-            dialogue_objects.emplace(stoi(text_id_str), Dialogue (text_to_speak, dialogue_options, jump_table));
+            dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator));
         }
     } else{
         cout << "Error loading file." << endl;
+        // Revisit later to check if the NPC is mandatory for progression.
     }
-
     inputFile.close();
     int current_object_id = 00;
 
+
     while(true){
+        //cout << dialogue_objects.at(current_object_id).getMaxChoices() << endl;
+        if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
+            cout << "I don't feel like talking anymore, good bye." << endl;
+            current_object_id = 99;
+            continue;
+        }
         npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
         dialogue_objects.at(current_object_id).printOptions();
         cout << "Select option: ";
-        int choice = choiceCheck();
-        current_object_id = dialogue_objects.at(current_object_id).returnJumpId(choice);
+        int choice = validate_choice(dialogue_objects.at(current_object_id).getMaxChoices());
+        //cout << "Choice selected: " << choice << endl;
+        current_object_id = dialogue_objects.at(current_object_id).getJumpId(choice);
         cout << "object id" << current_object_id << endl;
     }
 
@@ -104,15 +115,19 @@ int main(){
 
 }
 
-int choiceCheck(){
+int validate_choice(int cmax){
     int c;
-    cin >> c;
-    if (c >= 1 && c <=4 ){
-        return c;
+    while(true){
+        cin >> c;
+        if (c >= 1 && c <= cmax ){
+            return c;
+        }
+        cout << "I don't know what " << c << " is" << endl;
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
     }
-    cout << "I don't know what " << c << " is" << endl;
-    cin.clear();
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    
 }
 
 
@@ -143,11 +158,7 @@ void npc_parseText(string npc_text){
             string scrollSpeedStr;
             getline(sword, syntaxStr, '='); // Skip past the syntax
             getline(sword, scrollSpeedStr, '/');
-            try{
-                scrollSpeed = stoi(scrollSpeedStr);
-            } catch (const exception& e){ // Set the text speed value to its default value if the parameter is invalid. 
-                scrollSpeed = defaultScrollSpeed;
-            }
+            scrollSpeed = stringIntCheck(scrollSpeedStr, defaultScrollSpeed); // Perform stoi() and spit out an accurate value.
             continue;
         }
         else{
@@ -179,6 +190,7 @@ void textSyntaxCheck(string str_check, int context_parameter_1, int context_para
     if(str_check.find("sp")){
         cout << "sp found" << endl;
         getline(ss, syntaxStr, '=');
+        getline(ss, parameterStr);
 
 
     } else if (str_check.find("goto")){
