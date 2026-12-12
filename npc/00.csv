@@ -1,7 +1,8 @@
-ID;Introductory Text;Option,jump_ID;
-00;Hello! My name /sp=400/ is Dan /sp/;Hi Dan! How are you?;10|Fuck you, Dan;20|
+ID;NPC Speech;Option1,jump_ID;Option2,jumpID; ... ;OptionX,jump_ID;
+00;Hello! My name is Dan;Hi Dan! How are you?;10|Fuck you, Dan;20|Do you have a lighter?;20|Why couldn't a pirate learn the alphabet?;30|
 10;I'm doing well thank you! How are you?;I'm fine thank you;11|I could be better;12|
 11;Allow me to change that! Goodbye!;|
 12;Okay! Don't care!;|
 20;Blocked;|
+30;Because he got lost at C! Har <sp=450> ! <sp> Har <sp=450> ! <sp> Har <sp=450> ! <sp>;|
 99; Well, see you later!;|
