@@ -53,6 +53,7 @@ class Dialogue{
 };
 
 int main(){
+    //okay
     string npc_id = "00";
     string filepath = "npc/" + npc_id + ".csv";
     ifstream inputFile(filepath);
