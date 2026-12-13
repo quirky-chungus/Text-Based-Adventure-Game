@@ -11,11 +11,17 @@
 #include <limits>
 using namespace std;
 
+<<<<<<< HEAD
 int speak_at_player();
 bool jump_call(string syntaxStr);
+=======
+void npc_parseText(string npc_text);
+void textSyntaxCheck(string str_check);
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 int stringIntCheck(string stream_value);
-int validate_choice(int ctot);
-void parse_npc_text(string word, int talkSpeed);
+int validate_choice(int cmax);
+void printJumpTable(map<int, int> table);
+
 
 class EndDialogue{
     private:
@@ -74,24 +80,27 @@ class Dialogue{
 
     private:
 
-    map<int, string> dialogue_options; // {player option (1-n): dialogue option to read}
+    map<int, string> dialogue_options; // {player option (1-n): dialogue option}
     map<int, int> jump_table; // {player option (1-n): object id to jump to}
+<<<<<<< HEAD
     int choice_total;
     EndDialogue farewell;
     int defaultTalkSpeed = 80; // time in ms
     int talkSpeed = defaultTalkSpeed;
     int goto_id;
+=======
+    int choice_max;
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 
     public: 
 
     string textToPrint;
 
-    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int ctot) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_total(ctot){} // Constructor to instantiate
+    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_max(cmax){} // Constructor to instantiate
 
     void printOptions(){
-        using namespace this_thread;
-        using namespace chrono;
         for (const auto& pair : dialogue_options){
+<<<<<<< HEAD
             if(!dialogue_options.empty()){
                 sleep_for(milliseconds(300));
                 cout << pair.first << ". ";
@@ -123,20 +132,30 @@ class Dialogue{
         }
         return false;
     }
+=======
+            cout << pair.first << ". ";
+            cout << pair.second << "\n";
+        }
+    }
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 
     int getJumpId(int id){
         return jump_table[id];
     }
 
-    int getChoiceTotal(){
-        return choice_total;
+    int getMaxChoices(){
+        return choice_max;
     }
 
+<<<<<<< HEAD
     int speak_at_player();
 
     void add_farewell_dialogue(int exit_id){
         farewell.add(choice_total, dialogue_options, jump_table, exit_id);
     }
+=======
+    void npc_parseText(string textToPrint);
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 
     ~Dialogue() {}
 };
@@ -156,7 +175,6 @@ int main(){
         exit_id = stoi(exit_id_str);
         //def_id = stoi(def_id_str);
         getline(inputFile, line); // Discard header row
-        // Parse the currently loaded NPC csv file, creating a look up table for dialogue branches based on the option selected by the player and store each dialogue branch into their own objects
         while(getline(inputFile, line)){ // Read the entire line
             map<int, string> dialogue_options; // create options table 
             map<int, int> jump_table;
@@ -180,21 +198,31 @@ int main(){
                 }
                 iterator++;
             }
+<<<<<<< HEAD
             dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator)); // Dialogue objects are stored in a key-value pairing, based off of their text ID.
 
+=======
+            dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator));
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
         }
     } else{
         cout << "Error loading file." << endl;
-        return 1;
         // Revisit later to check if the NPC is mandatory for progression.
     }
     inputFile.close();
+<<<<<<< HEAD
     int current_dialogue_text_id = 00;
     int choice;
+=======
+    int current_object_id = 00;
+
+
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
     while(true){
-        //cout << dialogue_objects.at(current_dialogue_text_id).getChoiceTotal() << endl;
-        if (dialogue_objects.find(current_dialogue_text_id) == dialogue_objects.end()){ // Check if the object's ID exists in the dialogue_objects map
+        //cout << dialogue_objects.at(current_object_id).getMaxChoices() << endl;
+        if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
             cout << "I don't feel like talking anymore, good bye." << endl;
+<<<<<<< HEAD
             break;
         }
         Dialogue& current_dialogue_object = dialogue_objects.at(current_dialogue_text_id); // make a reference to the current dialogue object being accessed for readability  
@@ -207,6 +235,18 @@ int main(){
             current_dialogue_text_id = current_dialogue_object.getJumpId(choice); // Get rid of this eventually
             cout << "object id to load: " << current_dialogue_text_id << endl;
         }
+=======
+            current_object_id = 99;
+            continue;
+        }
+        npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
+        dialogue_objects.at(current_object_id).printOptions();
+        cout << "Select option: ";
+        int choice = validate_choice(dialogue_objects.at(current_object_id).getMaxChoices());
+        //cout << "Choice selected: " << choice << endl;
+        current_object_id = dialogue_objects.at(current_object_id).getJumpId(choice);
+        cout << "object id" << current_object_id << endl;
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
     }
 
     return 0;
@@ -214,19 +254,21 @@ int main(){
 
 }
 
-int validate_choice(int ctot){
+int validate_choice(int cmax){
     int c;
     while(true){
-        cout << "Select option: ";
         cin >> c;
-        if (c >= 1 && c <= ctot ){
+        if (c >= 1 && c <= cmax ){
             return c;
         }
-        cout << "I don't think I should say that." << endl;
+        cout << "I don't know what " << c << " is" << endl;
         cin.clear();
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
     }
+    
 }
+
 
 int stringIntCheck(string stream_value, int default_value){
     int return_value;
@@ -239,6 +281,7 @@ int stringIntCheck(string stream_value, int default_value){
     }
 }
 
+<<<<<<< HEAD
 int Dialogue::speak_at_player(){
     using namespace this_thread;
     using namespace chrono;
@@ -247,11 +290,22 @@ int Dialogue::speak_at_player(){
     string word;
     stringstream ss(textToPrint); // Turn the entire text to be read into a stream
     Syntax syntax;
+=======
+void npc_parseText(string npc_text){
+    using namespace this_thread;
+    using namespace chrono;
+    int defaultScrollSpeed = 80; // time in ms
+    int scrollSpeed = defaultScrollSpeed;
+    char ch;
+    string word;
+    stringstream ss(npc_text); // Turn the entire text to be read into a stream
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 
     while(ss >> word){ // Going word by word, store the current word in the stream to the var word
-        if(word.find("<") != string::npos){ // Check for custom syntax
+        if(word.find("/sp") != string::npos){ // Check for custom syntax
             istringstream sword(word);
             string syntaxStr; // We don't care for this value, it's just to read past our custom syntax to get to the value we want.
+<<<<<<< HEAD
             string syntaxValueStr; 
             getline(sword, syntaxStr, '=');
             getline(sword, syntaxValueStr, '>');
@@ -259,10 +313,21 @@ int Dialogue::speak_at_player(){
             else {
                 syntax.resolve_syntax_call(syntaxStr, stoi(syntaxValueStr), id_to_return, jump_called);}
             if(jump_called == true){return id_to_return;}
+=======
+            string scrollSpeedStr;
+            getline(sword, syntaxStr, '='); // Skip past the syntax
+            getline(sword, scrollSpeedStr, '/');
+            scrollSpeed = stringIntCheck(scrollSpeedStr, defaultScrollSpeed); // Perform stoi() and spit out an accurate value.
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
             continue;
         }
         else{
-            parse_npc_text(word, talkSpeed); // Call function; prints the word taken from stream one letter at a time
+            istringstream sh(word); // Turn the current word into another stream. Read the letters individually
+            while(sh.get(ch)){
+                cout << ch << flush; // Flushing ensures that letters are loaded at the required interval
+                sleep_for(milliseconds(scrollSpeed));
+            }
+            cout << " ";
         }
 
     }
@@ -276,19 +341,32 @@ int Dialogue::speak_at_player(){
     
 }
 
-void parse_npc_text(string word, int talkSpeed){
-    using namespace this_thread;
-    using namespace chrono;
-    char ch;
-
-    istringstream wordStream(word);
-    while(wordStream.get(ch)){
-        cout << ch << flush; // Flushing to ensure the letters are loaded at the required interval. Otherwise, it just prints all the text at once.
-        sleep_for(milliseconds(talkSpeed));
+void printJumpTable(map<int, int> table){
+    for (const auto& pair : table){
+        cout << pair.first << ". ";
+        cout << pair.second << "\n";
     }
-    cout << " ";
+
 }
 
+<<<<<<< HEAD
 bool jump_call(string syntaxStr){
     
+=======
+void textSyntaxCheck(string str_check, int context_parameter_1, int context_parameter_2 = 0){
+    istringstream ss(str_check);
+    string syntaxStr; // String for the syntax 
+    string parameterStr; // 
+    if(str_check.find("sp")){
+        cout << "sp found" << endl;
+        getline(ss, syntaxStr, '=');
+        getline(ss, parameterStr);
+
+
+    } else if (str_check.find("goto")){
+
+    } else {
+        return;
+    }
+>>>>>>> parent of 2103fd2 (Some code reshuffling, don't mind me)
 }
