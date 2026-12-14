@@ -11,11 +11,11 @@
 #include <limits>
 using namespace std;
 
-void npc_parseText(string npc_text);
 void textSyntaxCheck(string str_check);
 int stringIntCheck(string stream_value);
 int validate_choice(int cmax);
 void printJumpTable(map<int, int> table);
+void parse_npc_text(string word, int talkSpeed);
 
 
 class Dialogue{
@@ -24,13 +24,13 @@ class Dialogue{
 
     map<int, string> dialogue_options; // {player option (1-n): dialogue option}
     map<int, int> jump_table; // {player option (1-n): object id to jump to}
-    int choice_max;
+    int choice_total;
 
     public: 
 
     string textToPrint;
 
-    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_max(cmax){} // Constructor to instantiate
+    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_total(cmax){} // Constructor to instantiate
 
     void printOptions(){
         for (const auto& pair : dialogue_options){
@@ -43,19 +43,47 @@ class Dialogue{
         return jump_table[id];
     }
 
-    int getMaxChoices(){
-        return choice_max;
+    int get_choice_total(){
+        return choice_total;
     }
 
-    void npc_parseText(string textToPrint);
+    void text_to_speech(string textToPrint);
 
     ~Dialogue() {}
 };
 
+class Syntax{
+    private:
+
+    vector<string> syntaxList = {"sp", "goto", "def", "end"}; // This will be parsed from another file at some point
+
+    public:
+
+    void parse_syntax(string word_to_parse, string &param_str){
+        string syntaxStr;
+        istringstream parse_stream(word_to_parse);
+        getline(parse_stream, word_to_parse, '/'); // discard first part of custom syntax
+        cout << word_to_parse;
+
+
+
+    }
+
+    void resolve_syntax_call(string syntaxStr, int syntax_value, int &value_to_modify){
+        string lowerStr;
+        for(char c : syntaxStr){
+            lowerStr += tolower(c);
+        }
+        auto it = find(syntaxList.begin(), syntaxList.end(), syntaxStr);
+        if (it!=syntaxList.end()){
+            value_to_modify = syntax_value;
+        }
+    }
+};
+
 int main(){
-    //okay
     string npc_id = "00";
-    string filepath = "npc/" + npc_id + ".csv";
+    string filepath = "npc/" +  npc_id + "/dialogue.csv";
     ifstream inputFile(filepath);
     map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse from the file
     int exit_id, def_id;
@@ -95,18 +123,17 @@ int main(){
     inputFile.close();
     int current_object_id = 00;
     while(true){
-        //cout << dialogue_objects.at(current_object_id).getMaxChoices() << endl;
+        //cout << dialogue_objects.at(current_object_id).get_choice_total() << endl;
         if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
-            cout << "I don't feel like talking anymore, good bye." << endl;
-            current_object_id = 99;
-            continue;
+            cout << "Couldn't find object. Exiting program" << endl;
+            break;
         }
-        npc_parseText(dialogue_objects.at(current_object_id).textToPrint);
-        dialogue_objects.at(current_object_id).printOptions();
-        cout << "Select option: ";
-        int choice = validate_choice(dialogue_objects.at(current_object_id).getMaxChoices());
+        Dialogue& current_dialogue = dialogue_objects.at(current_object_id);
+        current_dialogue.text_to_speech(current_dialogue.textToPrint);
+        current_dialogue.printOptions();
+        int choice = validate_choice(current_dialogue.get_choice_total());
         //cout << "Choice selected: " << choice << endl;
-        current_object_id = dialogue_objects.at(current_object_id).getJumpId(choice);
+        current_object_id = current_dialogue.getJumpId(choice);
         cout << "object id" << current_object_id << endl;
     }
 
@@ -118,6 +145,7 @@ int main(){
 int validate_choice(int cmax){
     int c;
     while(true){
+        cout << "Select option: ";
         cin >> c;
         if (c >= 1 && c <= cmax ){
             return c;
@@ -142,7 +170,7 @@ int stringIntCheck(string stream_value, int default_value){
     }
 }
 
-void npc_parseText(string npc_text){
+void Dialogue::text_to_speech(string npc_text){
     using namespace this_thread;
     using namespace chrono;
     int defaultScrollSpeed = 80; // time in ms
@@ -162,12 +190,7 @@ void npc_parseText(string npc_text){
             continue;
         }
         else{
-            istringstream sh(word); // Turn the current word into another stream. Read the letters individually
-            while(sh.get(ch)){
-                cout << ch << flush; // Flushing ensures that letters are loaded at the required interval
-                sleep_for(milliseconds(scrollSpeed));
-            }
-            cout << " ";
+            parse_npc_text(word, scrollSpeed);
         }
 
     }
@@ -175,27 +198,14 @@ void npc_parseText(string npc_text){
     
 }
 
-void printJumpTable(map<int, int> table){
-    for (const auto& pair : table){
-        cout << pair.first << ". ";
-        cout << pair.second << "\n";
-    }
-
-}
-
-void textSyntaxCheck(string str_check, int context_parameter_1, int context_parameter_2 = 0){
-    istringstream ss(str_check);
-    string syntaxStr; // String for the syntax 
-    string parameterStr; // 
-    if(str_check.find("sp")){
-        cout << "sp found" << endl;
-        getline(ss, syntaxStr, '=');
-        getline(ss, parameterStr);
-
-
-    } else if (str_check.find("goto")){
-
-    } else {
-        return;
-    }
+void parse_npc_text(string word, int talkSpeed){
+    using namespace this_thread;
+    using namespace chrono;
+    char ch;
+    istringstream sh(word); // Turn the current word into another stream. Read the letters individually
+            while(sh.get(ch)){
+                cout << ch << flush; // Flushing ensures that letters are loaded at the required interval
+                sleep_for(milliseconds(talkSpeed));
+            }
+            cout << " ";
 }
