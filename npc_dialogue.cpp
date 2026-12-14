@@ -94,8 +94,6 @@ int main(){
     }
     inputFile.close();
     int current_object_id = 00;
-
-
     while(true){
         //cout << dialogue_objects.at(current_object_id).getMaxChoices() << endl;
         if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
@@ -174,12 +172,6 @@ void npc_parseText(string npc_text){
 
     }
     cout << endl;
-    if(!emptyJumpTable()){
-        printOptions();
-        id_to_return = validate_choice(choice_total);
-        cout << id_to_return << endl;
-        return id_to_return;
-    }
     
 }
 
