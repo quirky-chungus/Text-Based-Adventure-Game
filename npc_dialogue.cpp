@@ -27,13 +27,14 @@ class Dialogue{
     map<int, string> dialogue_options; // {player option (1-n): dialogue option}
     map<int, int> jump_table; // {player option (1-n): object id to jump to}
     int choice_total;
+    int default_talk_speed;
     int talk_speed;
 
     public: 
 
     string textToPrint;
 
-    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_total(cmax){} // Constructor to instantiate
+    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax, int def_talk) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_total(cmax), default_talk_speed(def_talk){} // Constructor to instantiate
 
     void printOptions(){
         for (const auto& pair : dialogue_options){
@@ -87,20 +88,25 @@ class Parameter{
     private:
 
     int default_value;
+    int disallowed_value;
 
     public:
 
     Parameter(int def_v) : default_value(def_v){}
 
-    int validate(string str_to_validate){
+    int validate(string str_to_validate, int disallowed_value){
+        int value_to_validate;
         if(str_to_validate.empty()){
             return default_value;
         }
-        try { return stoi(str_to_validate);} 
+        try {value_to_validate = stoi(str_to_validate);} 
         catch (const exception& e){
             return default_value;
         }
-
+        if (value_to_validate == disallowed_value){
+            return default_value;
+        }
+        return value_to_validate;
     }
 
     ~Parameter(){}
@@ -111,11 +117,11 @@ int main(){
     string filepath = "npc/" +  npc_id + "/dialogue.csv";
     ifstream inputFile(filepath);
     map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse and assign from the file
-    int exit_id = 99;
-    int def_id = 00;
+    int def_id, end_id, default_talk_speed;
+    parse_param_file(default_talk_speed, def_id, end_id, npc_id);
     if(inputFile.is_open()){
         string line; // store current read line here
-        string text_to_speak, text_id_str, exit_id_str, def_id_str; //
+        string text_to_speak, text_id_str; //
         getline(inputFile, line); // Discard header row
         while(getline(inputFile, line)){ // Read the entire line
             map<int, string> dialogue_options; // create options table 
@@ -140,7 +146,7 @@ int main(){
                 }
                 iterator++;
             }
-            dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator));
+            dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator, default_talk_speed));
         }
     } else{
         cout << "Error loading file." << endl;
@@ -237,24 +243,32 @@ void parse_npc_text(string word, int talkSpeed){
 }
 
 void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id){
+    // Opens the file, parses the values in the following order: default talk speed, default dialogue object ID, end dialogue ID
+    // Default dialogue object - greeting, end dialogue object - farewell and exits from the NPC dialogue.
+    
     string filepath = "npc/" +  npc_id + "/param.csv";
     ifstream inputFile(filepath);
     if(inputFile.is_open()){
         cout << "Opened successfully!" << endl;
-        string word_to_parse, def_talk_str, def_id_str, end_id_str;
+        string discard_text, def_talk_str, def_id_str, end_id_str;
         string* strings_to_parse[3] = {&def_talk_str, &def_id_str, &end_id_str};
         int* values_to_parse[3] = {&def_talk_speed, &def_id, &end_id};
+        int zero = 0;
         map<int, int> def_value_list = {{0, 80}, {1, 00}, {2, 99}};
-        getline(inputFile, word_to_parse); // Discard header
+        int* disallowed_values[3] = {&zero, &def_value_list.at(2), &def_id};
+        getline(inputFile, discard_text); // Discard header
         for(int i = 0; i < 3; i++){
-            Parameter *p = new Parameter(def_value_list.at(i));
-            getline(inputFile, *strings_to_parse[i], ';');
-            //cout << *strings_to_parse[i] << endl;
-            *values_to_parse[i] = p -> validate(*strings_to_parse[i]);
-            //*array_to_parse[i]= p -> validate(*array_to_parse[i]);
-            delete p;
+            if(!inputFile.eof()){
+                Parameter *p = new Parameter(def_value_list.at(i));
+                getline(inputFile, *strings_to_parse[i], ';');
+                *values_to_parse[i] = p -> validate(*strings_to_parse[i], *disallowed_values[i]);
+                delete p;
+                continue;
+            }
         }
         return;
+    } else {
+        cout << "Couldn't find file." << endl;
     }
-    cout << "Error opening file!" << endl;
+    inputFile.close();
 }
