@@ -16,15 +16,18 @@ int stringIntCheck(string stream_value);
 int validate_choice(int cmax);
 void printJumpTable(map<int, int> table);
 void parse_npc_text(string word, int talkSpeed);
+void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id);
 
 
 class Dialogue{
 
     private:
 
+    
     map<int, string> dialogue_options; // {player option (1-n): dialogue option}
     map<int, int> jump_table; // {player option (1-n): object id to jump to}
     int choice_total;
+    int talk_speed;
 
     public: 
 
@@ -55,7 +58,8 @@ class Dialogue{
 class Syntax{
     private:
 
-    vector<string> syntaxList = {"sp", "goto", "def", "end"}; // This will be parsed from another file at some point
+    vector<string> syntaxList = {"sp", "goto"}; // This will be parsed from another file at some point
+    map<string, const int&> ref_list; // Contains a key-value pairing, matching the keyword to the value to modify.
 
     public:
 
@@ -64,8 +68,6 @@ class Syntax{
         istringstream parse_stream(word_to_parse);
         getline(parse_stream, word_to_parse, '/'); // discard first part of custom syntax
         cout << word_to_parse;
-
-
 
     }
 
@@ -81,12 +83,36 @@ class Syntax{
     }
 };
 
+class Parameter{
+    private:
+
+    int default_value;
+
+    public:
+
+    Parameter(int def_v) : default_value(def_v){}
+
+    int validate(string str_to_validate){
+        if(str_to_validate.empty()){
+            return default_value;
+        }
+        try { return stoi(str_to_validate);} 
+        catch (const exception& e){
+            return default_value;
+        }
+
+    }
+
+    ~Parameter(){}
+};
+
 int main(){
     string npc_id = "00";
     string filepath = "npc/" +  npc_id + "/dialogue.csv";
     ifstream inputFile(filepath);
-    map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse from the file
-    int exit_id, def_id;
+    map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse and assign from the file
+    int exit_id = 99;
+    int def_id = 00;
     if(inputFile.is_open()){
         string line; // store current read line here
         string text_to_speak, text_id_str, exit_id_str, def_id_str; //
@@ -121,7 +147,7 @@ int main(){
         // Revisit later to check if the NPC is mandatory for progression.
     }
     inputFile.close();
-    int current_object_id = 00;
+    int current_object_id = def_id;
     while(true){
         //cout << dialogue_objects.at(current_object_id).get_choice_total() << endl;
         if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
@@ -208,4 +234,27 @@ void parse_npc_text(string word, int talkSpeed){
                 sleep_for(milliseconds(talkSpeed));
             }
             cout << " ";
+}
+
+void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id){
+    string filepath = "npc/" +  npc_id + "/param.csv";
+    ifstream inputFile(filepath);
+    if(inputFile.is_open()){
+        cout << "Opened successfully!" << endl;
+        string word_to_parse, def_talk_str, def_id_str, end_id_str;
+        string* strings_to_parse[3] = {&def_talk_str, &def_id_str, &end_id_str};
+        int* values_to_parse[3] = {&def_talk_speed, &def_id, &end_id};
+        map<int, int> def_value_list = {{0, 80}, {1, 00}, {2, 99}};
+        getline(inputFile, word_to_parse); // Discard header
+        for(int i = 0; i < 3; i++){
+            Parameter *p = new Parameter(def_value_list.at(i));
+            getline(inputFile, *strings_to_parse[i], ';');
+            //cout << *strings_to_parse[i] << endl;
+            *values_to_parse[i] = p -> validate(*strings_to_parse[i]);
+            //*array_to_parse[i]= p -> validate(*array_to_parse[i]);
+            delete p;
+        }
+        return;
+    }
+    cout << "Error opening file!" << endl;
 }
