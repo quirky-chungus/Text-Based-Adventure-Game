@@ -157,6 +157,8 @@ class Speech{
     
     public:
 
+    Speech(){}
+
     Speech(string speech, map<int, string> choices, map<int, int> jump_ref, int choice) : dialogue_speech(speech), choices(choices), jump_table(jump_ref), choice_num(choice){} 
 
     string get_speech(){
@@ -227,6 +229,7 @@ class Speech{
 class NPC{
     private:
     map<int, Speech> dialogue_options; // {int = jump ID, Speech = Speech object}
+    Speech speech;
     int default_talk_speed;
     int def_id;
     int end_id;
@@ -235,6 +238,10 @@ class NPC{
 
     NPC(int def_talk, int def, int end_id) : default_talk_speed(def_talk), def_id(def), end_id(end_id){}
     int talk_speed;
+
+    void update_speech_object(int object_id){
+        speech = get_object(object_id);
+    }
 
     int get_initial_id(){
         return def_id;
@@ -254,21 +261,23 @@ class NPC{
     
     void add_speech(int object_id, Speech speech_object){
         dialogue_options.emplace(object_id, speech_object);
+        // Need to add function to update the dialogue options/jump tables of objects
     }
 
     void remove_speech(int object_id){
         dialogue_options.erase(object_id);
+        // Need to add function to update the dialogue options/jump tables of objects
     }
 
     void talk(int &object_id){
-        Speech& current_dialogue = get_object(object_id);
+        update_speech_object(object_id);
         talk_speed = default_talk_speed;
         int object_id_before = object_id;
-        current_dialogue.talk(current_dialogue.get_speech(), talk_speed, object_id);
+        speech.talk(speech.get_speech(), talk_speed, object_id);
         if(object_id_before == object_id && object_id != end_id){
-            current_dialogue.present_options();
-            int choice = validate_choice(current_dialogue.get_choice_total());
-            object_id = current_dialogue.get_next_id(choice);
+            speech.present_options();
+            int choice = validate_choice(speech.get_choice_total());
+            object_id = speech.get_next_id(choice);
         } else{
             return;
         }
