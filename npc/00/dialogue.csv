@@ -1,7 +1,9 @@
 ID;Introductory Text;Option,jump_ID;
-00;Hello! My name /sp=400/ is Dan /sp/;Hi Dan! How are you?;10|Fuck you, Dan;20|
+00;Hello! My name is <sp=800> Dan;Hi Dan! How are you?;10|Fuck you, Dan;20|Why couldn't the pirate recite the alphabet?;30|Selling anything?;40|
 10;I'm doing well thank you! How are you?;I'm fine thank you;11|I could be better;12|
-11;Allow me to change that! Goodbye!;|
-12;Okay! Don't care!;|
-20;Blocked;|
-99; Well, see you later!;|
+11;Allow me to change that! Goodbye! <goto=99>;|
+12;Okay! Don't care! <goto=00>;|
+20;Kill yourself <goto=99>;|
+30;Because the pirate got lost at C! <sp=300> Har! Har! Har! <sp=80> <goto=00>;|
+40;Yeah I've got a few things for sale.;Water;41|Paracetamol;42|Nothing thanks;00|
+99;Well, see you later!;|

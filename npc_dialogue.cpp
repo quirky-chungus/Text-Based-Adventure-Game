@@ -11,86 +11,23 @@
 #include <limits>
 using namespace std;
 
-void textSyntaxCheck(string str_check);
-int stringIntCheck(string stream_value);
-int validate_choice(int cmax);
-void printJumpTable(map<int, int> table);
-void parse_npc_text(string word, int talkSpeed);
+class NPC;
+void parse_npc_text(string word, int &talkSpeed);
 void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id);
-
-
-class Dialogue{
-
-    private:
-
-    
-    map<int, string> dialogue_options; // {player option (1-n): dialogue option}
-    map<int, int> jump_table; // {player option (1-n): object id to jump to}
-    int choice_total;
-    int default_talk_speed;
-    int talk_speed;
-
-    public: 
-
-    string textToPrint;
-
-    Dialogue(string tts, map<int, string> dialogue, map<int, int> jump, int cmax, int def_talk) : textToPrint(tts), dialogue_options(dialogue), jump_table(jump), choice_total(cmax), default_talk_speed(def_talk){} // Constructor to instantiate
-
-    void printOptions(){
-        for (const auto& pair : dialogue_options){
-            cout << pair.first << ". ";
-            cout << pair.second << "\n";
-        }
-    }
-
-    int getJumpId(int id){
-        return jump_table[id];
-    }
-
-    int get_choice_total(){
-        return choice_total;
-    }
-
-    void text_to_speech(string textToPrint);
-
-    ~Dialogue() {}
-};
-
-class Syntax{
-    private:
-
-    vector<string> syntaxList = {"sp", "goto"}; // This will be parsed from another file at some point
-    map<string, const int&> ref_list; // Contains a key-value pairing, matching the keyword to the value to modify.
-
-    public:
-
-    void parse_syntax(string word_to_parse, string &param_str){
-        string syntaxStr;
-        istringstream parse_stream(word_to_parse);
-        getline(parse_stream, word_to_parse, '/'); // discard first part of custom syntax
-        cout << word_to_parse;
-
-    }
-
-    void resolve_syntax_call(string syntaxStr, int syntax_value, int &value_to_modify){
-        string lowerStr;
-        for(char c : syntaxStr){
-            lowerStr += tolower(c);
-        }
-        auto it = find(syntaxList.begin(), syntaxList.end(), syntaxStr);
-        if (it!=syntaxList.end()){
-            value_to_modify = syntax_value;
-        }
-    }
-};
+void create_dialogue_tree(NPC& npc, string npc_id);
+int first_digit(int n);
+int validate_choice(int cmax);
+void parse_keywords(string word_to_parse, string &syntax_str, int &syntax_val, string &leftover_text);
 
 class Parameter{
     private:
 
-    int default_value;
+    int default_value; // value to insert if there is a problem
     int disallowed_value;
 
     public:
+
+    Parameter(){}
 
     Parameter(int def_v) : default_value(def_v){}
 
@@ -112,125 +49,256 @@ class Parameter{
     ~Parameter(){}
 };
 
-int main(){
-    string npc_id = "00";
-    string filepath = "npc/" +  npc_id + "/dialogue.csv";
-    ifstream inputFile(filepath);
-    map<int, Dialogue> dialogue_objects; // Store all of the dialogue options as objects in a map, accessing them by IDs which we will parse and assign from the file
-    int def_id, end_id, default_talk_speed;
-    parse_param_file(default_talk_speed, def_id, end_id, npc_id);
-    if(inputFile.is_open()){
-        string line; // store current read line here
-        string text_to_speak, text_id_str; //
-        getline(inputFile, line); // Discard header row
-        while(getline(inputFile, line)){ // Read the entire line
-            map<int, string> dialogue_options; // create options table 
-            map<int, int> jump_table;
-            string choice_str, jump_str;
-            istringstream currentLine(line);
-            getline(currentLine, text_id_str, ';');
-            getline(currentLine, text_to_speak, ';');
-            cout << "text_id_str:" << text_id_str << "\n";
-            cout << "tts:" << text_to_speak << "\n";
-            int iterator = 1;
-            string choiceLine;
-            while(getline(currentLine, choiceLine, '|')){ // Read the dialogue options as its own seperate stream
-                istringstream choiceStream(choiceLine); // Create a stream for the dialogue options to parse
-                if(!choiceLine.empty()){
-                    getline(choiceStream, choice_str, ';');
-                    getline(choiceStream, jump_str, '|');
-                    cout << "choice_str: " << choice_str << "\n";
-                    cout << "jump_str: " << jump_str << "\n";
-                    dialogue_options[iterator] = choice_str;
-                    jump_table[iterator] = stoi(jump_str);
-                }
-                iterator++;
-            }
-            dialogue_objects.emplace(stoi(text_id_str), Dialogue(text_to_speak, dialogue_options, jump_table, iterator, default_talk_speed));
-        }
-    } else{
-        cout << "Error loading file." << endl;
-        // Revisit later to check if the NPC is mandatory for progression.
-    }
-    inputFile.close();
-    int current_object_id = def_id;
-    while(true){
-        //cout << dialogue_objects.at(current_object_id).get_choice_total() << endl;
-        if (dialogue_objects.find(current_object_id) == dialogue_objects.end()){ // Check if the object's ID exists in dialogue_objects
-            cout << "Couldn't find object. Exiting program" << endl;
-            break;
-        }
-        Dialogue& current_dialogue = dialogue_objects.at(current_object_id);
-        current_dialogue.text_to_speech(current_dialogue.textToPrint);
-        current_dialogue.printOptions();
-        int choice = validate_choice(current_dialogue.get_choice_total());
-        //cout << "Choice selected: " << choice << endl;
-        current_object_id = current_dialogue.getJumpId(choice);
-        cout << "object id" << current_object_id << endl;
+class DialogueParameter : public Parameter{
+    private:
+
+    vector<int> used_ids;
+
+    public:
+
+    DialogueParameter(int def_v) : Parameter(def_v){}
+
+    vector<int> get_table(){
+        return used_ids;
     }
 
-    return 0;
+    void add_id(int id_to_add){
+        used_ids.push_back(id_to_add);
+    }
 
-
-}
-
-int validate_choice(int cmax){
-    int c;
-    while(true){
-        cout << "Select option: ";
-        cin >> c;
-        if (c >= 1 && c <= cmax ){
-            return c;
+    int validate(string str_to_validate){
+        int value_to_validate;
+        try {value_to_validate = stoi(str_to_validate);} 
+        catch (const exception& e){
+            return 00;
         }
-        cout << "I don't know what " << c << " is" << endl;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        return value_to_validate;
+    }
+
+    int get_lowest_value(){
+        int value_to_return;
+        for (int i = 0; i < get_table().size(); i++){
+        }
 
     }
+
+};
+
+class Syntax_List{
+    private:
+    vector<string> valid_key_words = {"sp", "goto"};
+    vector<int> values_to_modify;
+
+    public:
+
+    vector<string> get_valid_table(){
+        return valid_key_words;
+    }
+
+    bool valid_key_word(string value){
+        vector<string> table = get_valid_table();
+        auto check = find(table.begin(), table.end(), value);
+        if(check!=table.end()){
+            return true;
+        }
+        return false;
+    }
+};
+
+class Syntax{
+    private:
+    Parameter param;
+    Syntax_List list;
+    string syntax_keyword;
+    int syntax_value;
+
+    public:
+
+    Syntax(){
+        syntax_keyword = "";
+        syntax_value = 0;
+    }
+
+    Syntax(string keyword, int value, int def_v) : param(def_v), syntax_keyword(keyword), syntax_value(value) {}
+
+
+    string keyword(){
+        return syntax_keyword;
+    }
+
+    map<string, int> create_look_up_table(vector<int> values_to_modify_table){ // Creates a lookup table, mapping keywords to the values they modify.  Unused, since this project only has two keywords and would be unnecessary.
+        vector<string> table = list.get_valid_table();
+        map<string, int> lookup_table;
+        for(int i = 0; i < table.size(); i++){
+            lookup_table[table[i]] = values_to_modify_table[i];
+        }
+        return lookup_table;
+    }
+
+    void resolve_syntax_call(string syntax_keyword, int &value_to_modify){
+        if(list.valid_key_word(syntax_keyword)){
+            value_to_modify = syntax_value;
+        } else {
+            return;
+        }
+    }
+};
+
+
+class Speech{
+    private:
+
+    string dialogue_speech;
+    map<int, string> choices; // {int = dialogue choice, string = choice text}
+    map<int, int> jump_table; // {int1 = dialogue choice, int2 = object id}
+    int choice_num;
+    // Syntax object here eventually
     
-}
+    public:
 
+    Speech(string speech, map<int, string> choices, map<int, int> jump_ref, int choice) : dialogue_speech(speech), choices(choices), jump_table(jump_ref), choice_num(choice){} 
 
-int stringIntCheck(string stream_value, int default_value){
-    int return_value;
-    try{
-        return_value = stoi(stream_value);
-        return return_value;
-    } catch (const exception& e){
-        return_value = default_value;
-        return return_value;
+    string get_speech(){
+        return dialogue_speech;
     }
-}
 
-void Dialogue::text_to_speech(string npc_text){
-    using namespace this_thread;
-    using namespace chrono;
-    int defaultScrollSpeed = 80; // time in ms
-    int scrollSpeed = defaultScrollSpeed;
-    char ch;
-    string word;
-    stringstream ss(npc_text); // Turn the entire text to be read into a stream
+    int get_choice_total(){
+        return choice_num;
+    }
 
-    while(ss >> word){ // Going word by word, store the current word in the stream to the var word
-        if(word.find("/sp") != string::npos){ // Check for custom syntax
-            istringstream sword(word);
-            string syntaxStr; // We don't care for this value, it's just to read past our custom syntax to get to the value we want.
-            string scrollSpeedStr;
-            getline(sword, syntaxStr, '='); // Skip past the syntax
-            getline(sword, scrollSpeedStr, '/');
-            scrollSpeed = stringIntCheck(scrollSpeedStr, defaultScrollSpeed); // Perform stoi() and spit out an accurate value.
+    int get_next_id(int choice){
+        return jump_table[choice];
+    }
+
+    void populate_choices(int dialogue_num, string choice_str){
+        choices[dialogue_num] = choice_str;
+    }
+
+    void populate_table(int dialogue_num, int object_id){
+        jump_table[dialogue_num] = object_id;
+    }
+
+    void talk(string dialogue, int talk_speed, int &object_id){
+        using namespace chrono;
+        using namespace this_thread;
+
+        string word;
+        stringstream ss(dialogue); // Turn the entire text to be read into a stream
+
+        while(ss >> word){ // Going word by word, store the current word in the stream to the var word
+        if(word.find("<") != string::npos){ // Check for custom syntax
+            string syntax_str, leftover_text;
+            int syntax_val;
+            parse_keywords(word, syntax_str, syntax_val, leftover_text);
+            if(syntax_str.find("INVALID") == string::npos){
+                Syntax *s = new Syntax(syntax_str, syntax_val, 0);
+                if(s->keyword().find("sp") != string::npos){
+                    s->resolve_syntax_call(s->keyword(), talk_speed);
+                } else if(s->keyword().find("goto") != string::npos){
+                    s->resolve_syntax_call(s->keyword(), object_id);
+                    break;
+                }
+            }
             continue;
         }
         else{
-            parse_npc_text(word, scrollSpeed);
+            parse_npc_text(word, talk_speed);
         }
 
     }
     cout << endl;
+
+    }
+
+    void present_options(){
+        using namespace chrono;
+        using namespace this_thread;
+
+        for (const auto& pair : choices){
+            sleep_for(milliseconds(400));
+            cout << pair.first << ". ";
+            cout << pair.second << "\n";
+        }
+    }
+
+};
+
+class NPC{
+    private:
+    map<int, Speech> dialogue_options; // {int = jump ID, Speech = Speech object}
+    int default_talk_speed;
+    int def_id;
+    int end_id;
+
+    public:
+
+    NPC(int def_talk, int def, int end_id) : default_talk_speed(def_talk), def_id(def), end_id(end_id){}
+    int talk_speed;
+
+    int get_initial_id(){
+        return def_id;
+    }
+
+    int get_end_id(){
+        return end_id;
+    }
+
+    int default_talk(){
+        return default_talk_speed;
+    }
+
+    Speech& get_object(int object_id){
+        return dialogue_options.at(object_id);
+    }
     
+    void add_speech(int object_id, Speech speech_object){
+        dialogue_options.emplace(object_id, speech_object);
+    }
+
+    void remove_speech(int object_id){
+        dialogue_options.erase(object_id);
+    }
+
+    void talk(int &object_id){
+        Speech& current_dialogue = get_object(object_id);
+        talk_speed = default_talk_speed;
+        int object_id_before = object_id;
+        current_dialogue.talk(current_dialogue.get_speech(), talk_speed, object_id);
+        if(object_id_before == object_id && object_id != end_id){
+            current_dialogue.present_options();
+            int choice = validate_choice(current_dialogue.get_choice_total());
+            object_id = current_dialogue.get_next_id(choice);
+        } else{
+            return;
+        }
+        //Method for Speech.text_to_speak here
+    }
+
+    int end(){
+        talk(end_id);
+        return 0;
+    }
+
+    
+};
+
+int main(){
+    string npc_id = "00";
+    int def_id, end_id, default_talk_speed;
+    parse_param_file(default_talk_speed, def_id, end_id, npc_id);
+    NPC npc(default_talk_speed, def_id, end_id);
+    create_dialogue_tree(npc, npc_id);
+    int object_id = def_id;
+    while(object_id != end_id){
+        npc.talk(object_id);
+    }
+    npc.end();
+    
+
 }
 
-void parse_npc_text(string word, int talkSpeed){
+void parse_npc_text(string word, int &talkSpeed){
     using namespace this_thread;
     using namespace chrono;
     char ch;
@@ -247,20 +315,19 @@ void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_
     // Default dialogue object - greeting, end dialogue object - farewell and exits from the NPC dialogue.
     
     string filepath = "npc/" +  npc_id + "/param.csv";
-    ifstream inputFile(filepath);
-    if(inputFile.is_open()){
-        cout << "Opened successfully!" << endl;
+    ifstream input_file(filepath);
+    if(input_file.is_open()){
         string discard_text, def_talk_str, def_id_str, end_id_str;
         string* strings_to_parse[3] = {&def_talk_str, &def_id_str, &end_id_str};
         int* values_to_parse[3] = {&def_talk_speed, &def_id, &end_id};
         int zero = 0;
         map<int, int> def_value_list = {{0, 80}, {1, 00}, {2, 99}};
-        int* disallowed_values[3] = {&zero, &def_value_list.at(2), &def_id};
-        getline(inputFile, discard_text); // Discard header
+        int* disallowed_values[3] = {&zero, &def_value_list.at(2), &def_id}; // Temporary fix
+        getline(input_file, discard_text); // Discard header
         for(int i = 0; i < 3; i++){
-            if(!inputFile.eof()){
+            if(!input_file.eof()){
                 Parameter *p = new Parameter(def_value_list.at(i));
-                getline(inputFile, *strings_to_parse[i], ';');
+                getline(input_file, *strings_to_parse[i], ';');
                 *values_to_parse[i] = p -> validate(*strings_to_parse[i], *disallowed_values[i]);
                 delete p;
                 continue;
@@ -270,5 +337,88 @@ void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_
     } else {
         cout << "Couldn't find file." << endl;
     }
-    inputFile.close();
+    input_file.close();
+}
+
+void create_dialogue_tree(NPC& npc, string npc_id){
+    string filepath = "npc/" + npc_id + "/dialogue.csv";
+    ifstream input_file(filepath);
+    if(input_file.is_open()){
+        string line; // store stream contents for the whole row here
+        string text_to_speak, text_id_str;
+        int text_id;
+        getline(input_file, line); // Discard header row
+        while(getline(input_file, line)){ // Read the entire file line by line
+            map<int, string> dialogue_options; // create options table 
+            map<int, int> jump_table;
+            string choice_str, jump_str;
+            istringstream current_param(line);
+            getline(current_param, text_id_str, ';');
+            text_id = stoi(text_id_str);
+            getline(current_param, text_to_speak, ';');
+            int i = 1;
+            while(getline(current_param, line, '|')){ // Read the dialogue option, id pairing as a seperate stream
+                int jump_id;
+                istringstream choice_stream(line); // Create a stream for the dialogue options to parse
+                if(!line.empty()){
+                    getline(choice_stream, choice_str, ';');
+                    getline(choice_stream, jump_str, '|');
+                    jump_id = stoi(jump_str);
+                    dialogue_options[i] = choice_str;
+                    jump_table[i] = jump_id;
+                    i++;
+                }
+            }
+            if(!dialogue_options.empty() && !jump_table.empty()){ // Populate dialogue optiuons with a farewell option to exit
+                dialogue_options[i] = "Bye!";
+                jump_table[i] = npc.get_end_id();
+            }
+            npc.add_speech(text_id, Speech(text_to_speak, dialogue_options, jump_table, i));
+        }
+    } else {
+        cout << "Could not open file" << endl;
+    }
+}
+
+int first_digit(int n){ // Algorithm taken from geeksforgeeks.org
+    int digits = floor(log10(n) +1);
+    int power = pow(10, digits - 1);
+    return n / power;
+}
+
+int validate_choice(int cmax){
+    int c;
+    while(true){
+        cout << "Select option: ";
+        cin >> c;
+        if (c >= 1 && c <= cmax ){
+            return c;
+        }
+        cout << "I don't know what " << c << " is" << endl;
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+void parse_keywords(string word_to_parse, string &syntax_str, int &syntax_val, string &leftover_text){
+    Syntax_List list;
+    string syntax_val_str;
+    istringstream parse_stream(word_to_parse);
+    getline(parse_stream, word_to_parse, '<'); // Discard unwanted value
+    //cout << "Letter: " << word_to_parse << endl;
+    getline(parse_stream, syntax_str, '='); // Store keyword into str variable
+    //cout << "Letter: " << syntax_str << endl;
+    if(!list.valid_key_word(syntax_str)){
+        syntax_str = "INVALID";
+        return;
+    }
+    getline(parse_stream, syntax_val_str, '>');
+    //cout << "Letter: " << syntax_val_str << endl;
+    syntax_val = stoi(syntax_val_str);
+    // CHECK FOR LEFTOVER CHARACTERS AFTER THE SYNTAX
+    char ch;
+    while(parse_stream.get(ch)){
+        if(ch == '<'){ break; }
+        leftover_text += ch;
+    }
 }
