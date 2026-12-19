@@ -27,7 +27,8 @@ class Parameter{
 
     public:
 
-    Parameter(){}
+    Parameter(){
+    }
 
     Parameter(int def_v) : default_value(def_v){}
 
@@ -143,21 +144,33 @@ class Syntax{
         }
     }
 
-    void find_syntax(string word_to_parse, int talk_speed){
+    void find_syntax(string word_to_parse, int talk_speed, string &leftover_text){
         string syntax_str;
-        int syntax_val;
+
+        int j, count = 0;
+        while(j < word_to_parse.size()){ // Count how many instances of syntax occurs
+            if(word_to_parse[count] == '<'){
+                count++;
+            }
+            j++;
+        }
 
         for(int i = 0; i < word_to_parse.size(); i++){
-            if(word_to_parse[i] == '<' && i > 0){ // When text is found before the syntax, print then parse
-                string leftovers = word_to_parse.substr(i, i);
-                parse_npc_text(leftovers, talk_speed);
-            } else if(word_to_parse[i] == '<' && i == 0){
-
+            if(word_to_parse[i] == '<'){ // When text is found before the syntax, print then parse
+                if (i > 0){ 
+                    string leftovers = word_to_parse.substr(0,i);
+                    parse_npc_text(leftovers, talk_speed);
+                    word_to_parse = word_to_parse.substr(i, word_to_parse.size() - i); // Cut out the text before the syntax call since it has now been read
+                }
+                set_keyword_value_pair(word_to_parse);
             } else{ i++; }
-        }    
+        }
+        if(!word_to_parse.empty()){
+            leftover_text = word_to_parse;
+        }
     }
 
-    void set_keyword_value_pair(string word_to_parse){
+    void set_keyword_value_pair(string &word_to_parse){
         string syntax_val_str;
         istringstream parse_stream(word_to_parse);
 
@@ -168,8 +181,10 @@ class Syntax{
             return;
         }
         getline(parse_stream, syntax_val_str, '>');
-        syntax_value = stoi(syntax_val_str);
- 
+        try { syntax_value = stoi(syntax_val_str); } // Temporary whilst we work on Parameter class
+        catch(const exception& e){
+            syntax_value = 80;
+        }
 }
 
 };
@@ -183,13 +198,16 @@ class Speech{
     map<int, int> jump_table; // {int1 = dialogue choice, int2 = object id}
     Syntax syntax;
     int choice_num;
+    int default_behaviour;
     // Syntax object here eventually
     
     public:
 
-    Speech(){}
+    Speech(){
+        default_behaviour = 1;
+    }
 
-    Speech(string speech, map<int, string> choices, map<int, int> jump_ref, int choice) : dialogue_speech(speech), choices(choices), jump_table(jump_ref), choice_num(choice){} 
+    Speech(string speech, map<int, string> choices, map<int, int> jump_ref, int choice, int behaviour) : dialogue_speech(speech), choices(choices), jump_table(jump_ref), choice_num(choice), default_behaviour(behaviour){} 
 
     string get_speech(){
         return dialogue_speech;
@@ -203,12 +221,15 @@ class Speech{
         return jump_table[choice];
     }
 
-    void populate_choices(int dialogue_num, string choice_str){
+    void add_dialogue_choice(int dialogue_num, string choice_str, int object_id){
         choices[dialogue_num] = choice_str;
+        jump_table[dialogue_num] = object_id;
     }
 
-    void populate_table(int dialogue_num, int object_id){
-        jump_table[dialogue_num] = object_id;
+    void remove_dialogue_choice(int dialogue_num){
+        choices.erase(dialogue_num);
+        jump_table.erase(dialogue_num);
+
     }
 
     void talk(string dialogue, int talk_speed, int &object_id){
@@ -220,17 +241,15 @@ class Speech{
 
         while(ss >> word){ // Going word by word, store the current word in the stream to the var word
         if(word.find("<") != string::npos){ // Check for custom syntax
-            string syntax_str, leftover_text;
-            int syntax_val;
-            parse_keywords(word, syntax_str, syntax_val, leftover_text);
-            if(syntax_str.find("INVALID") == string::npos){
-                Syntax *s = new Syntax(syntax_str, syntax_val, 0);
-                if(s->keyword().find("sp") != string::npos){
-                    s->resolve_syntax_call(s->keyword(), talk_speed);
-                } else if(s->keyword().find("goto") != string::npos){
-                    s->resolve_syntax_call(s->keyword(), object_id);
+            string leftover_text;
+            syntax.find_syntax(word, talk_speed, leftover_text);
+            if(syntax.keyword().find("INVALID") == string::npos){
+                if(syntax.keyword().find("sp") != string::npos){
+                    syntax.resolve_syntax_call(syntax.keyword(), talk_speed);
+                } else if(syntax.keyword().find("goto") != string::npos){
+                    syntax.resolve_syntax_call(syntax.keyword(), object_id);
                     break;
-                } else if(s->keyword().find("ev") != string::npos){
+                } else if(syntax.keyword().find("ev") != string::npos){
                     // Insert logic here
                     break;
                 }
@@ -264,6 +283,7 @@ class NPC{
     map<int, Speech> dialogue_options; // {int = jump ID, Speech = Speech object}
     Speech speech;
     int default_talk_speed;
+
     int def_id;
     int end_id;
 
@@ -297,23 +317,28 @@ class NPC{
         // Need to add function to update the dialogue options/jump tables of objects
     }
 
-    void remove_speech(int object_id){
-        dialogue_options.erase(object_id);
+    void remove_speech(int choice, int object_id){
+        speech.remove_dialogue_choice(choice);
         // Need to add function to update the dialogue options/jump tables of objects
     }
 
     void talk(int &object_id){
         update_speech_object(object_id);
-        talk_speed = default_talk_speed;
+        talk_speed = default_talk_speed; // Reset the talk speed before each dialogue for dialogue which modifies speed.
         int object_id_before = object_id;
+        int choice;
         speech.talk(speech.get_speech(), talk_speed, object_id);
         if(object_id_before == object_id && object_id != end_id){
             speech.present_options();
-            int choice = validate_choice(speech.get_choice_total());
+            choice = validate_choice(speech.get_choice_total());
             object_id = speech.get_next_id(choice);
-        } else{
-            return;
         }
+        if(dialogue_options.find(object_id) == dialogue_options.end()){ // Dialogue object is not in the map
+            cout << "It seems they don't want to talk about that right now." << endl;
+            // Update remove_speech. It currently does not remove the dialogue option from the right place.
+            object_id = def_id;
+        }
+        return;
     }
 
     int end(){
@@ -390,10 +415,15 @@ void create_dialogue_tree(NPC& npc, string npc_id){
         while(getline(input_file, line)){ // Read the entire file line by line
             map<int, string> dialogue_options; // create options table 
             map<int, int> jump_table;
-            string choice_str, jump_str;
+            int behaviour_id; // 0 = default id, 1 = end id
+            string default_texts[] = {"Let's talk about something else.", "Good bye."};
+            int default_ids[] = {npc.get_initial_id(), npc.get_end_id()};
+            string choice_str, jump_str, behaviour_str;
             istringstream current_param(line);
             getline(current_param, text_id_str, ';');
             text_id = stoi(text_id_str);
+            getline(current_param, behaviour_str, ';');
+            behaviour_id = stoi(behaviour_str); // easy to validate
             getline(current_param, text_to_speak, ';');
             int i = 1;
             while(getline(current_param, line, '|')){ // Read the dialogue option, id pairing as a seperate stream
@@ -409,10 +439,11 @@ void create_dialogue_tree(NPC& npc, string npc_id){
                 }
             }
             if(!dialogue_options.empty() && !jump_table.empty()){ // Populate dialogue optiuons with a farewell option to exit
-                dialogue_options[i] = "Bye!";
-                jump_table[i] = npc.get_end_id();
+                dialogue_options[i] = default_texts[behaviour_id];
+                jump_table[i] = default_ids[behaviour_id];
             }
-            npc.add_speech(text_id, Speech(text_to_speak, dialogue_options, jump_table, i));
+            // validation pass method with object
+            npc.add_speech(text_id, Speech(text_to_speak, dialogue_options, jump_table, i, behaviour_id));
         }
     } else {
         cout << "Could not open file" << endl;
