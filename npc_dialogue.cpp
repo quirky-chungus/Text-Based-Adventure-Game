@@ -16,6 +16,11 @@ void parse_npc_text(string word, int &talkSpeed);
 void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id);
 void create_dialogue_tree(NPC& npc, string npc_id);
 int first_digit(int n);
+class NPC;
+void parse_npc_text(string word, int &talkSpeed);
+void parse_param_file(int &def_talk_speed, int &def_id, int &end_id, string npc_id);
+void create_dialogue_tree(NPC& npc, string npc_id);
+int first_digit(int n);
 int validate_choice(int cmax);
 void parse_keywords(string word_to_parse, string &syntax_str, int &syntax_val, string &leftover_text);
 
@@ -283,6 +288,27 @@ class NPC{
     map<int, Speech> dialogue_options; // {int = jump ID, Speech = Speech object}
     Speech speech;
     int default_talk_speed;
+    int def_id;
+    int end_id;
+
+    public:
+
+    NPC(int def_talk, int def, int end_id) : default_talk_speed(def_talk), def_id(def), end_id(end_id){}
+    int talk_speed;
+
+    void update_speech_object(int object_id){
+        speech = get_object(object_id);
+    }
+
+    int get_initial_id(){
+        return def_id;
+};
+
+class NPC{
+    private:
+    map<int, Speech> dialogue_options; // {int = jump ID, Speech = Speech object}
+    Speech speech;
+    int default_talk_speed;
 
     int def_id;
     int end_id;
@@ -459,6 +485,7 @@ int first_digit(int n){ // Algorithm taken from geeksforgeeks.org
 int validate_choice(int cmax){
     int c;
     while(true){
+        cout << "Select option: ";
         cout << "Select option: ";
         cin >> c;
         if (c >= 1 && c <= cmax ){
