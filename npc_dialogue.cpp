@@ -199,7 +199,6 @@ class Speech{
     Syntax syntax;
     int choice_num;
     int default_behaviour;
-    // Syntax object here eventually
     
     public:
 
@@ -353,9 +352,10 @@ int main(){
     string npc_id = "00";
     int def_id, end_id, default_talk_speed;
     parse_param_file(default_talk_speed, def_id, end_id, npc_id);
+    cout << "end id:" << end_id << endl;
     NPC npc(default_talk_speed, def_id, end_id);
     create_dialogue_tree(npc, npc_id);
-    int object_id = def_id;
+    int object_id = 00;
     while(object_id != end_id){
         npc.talk(object_id);
     }
