@@ -112,6 +112,7 @@ class Syntax{
     Parameter param;
     Syntax_List list;
     string syntax_keyword;
+    vector<string> delimiters;
     int syntax_value;
 
     public:
@@ -352,7 +353,6 @@ int main(){
     string npc_id = "00";
     int def_id, end_id, default_talk_speed;
     parse_param_file(default_talk_speed, def_id, end_id, npc_id);
-    cout << "end id:" << end_id << endl;
     NPC npc(default_talk_speed, def_id, end_id);
     create_dialogue_tree(npc, npc_id);
     int object_id = 00;
@@ -487,6 +487,5 @@ void parse_keywords(string word_to_parse, string &syntax_str, int &syntax_val, s
     }
     getline(parse_stream, syntax_val_str, '>');
     syntax_val = stoi(syntax_val_str);
- 
 }
 
